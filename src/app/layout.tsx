@@ -1,136 +1,58 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
+/* eslint-disable @typescript-eslint/no-explicit-any, no-console */
+'use client';
 
-import type { Metadata, Viewport } from 'next';
-import { Inter } from 'next/font/google';
+import { useState, useEffect } from 'react';
 
-import './globals.css';
-import 'sweetalert2/dist/sweetalert2.min.css';
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  const [authed, setAuthed] = useState(false);
+  const [inputVal, setInputVal] = useState('');
 
-import { getConfig } from '@/lib/config';
-import RuntimeConfig from '@/lib/runtime';
+  useEffect(() => {
+    // 检查本地是否已经验证过密码
+    const isAuth = localStorage.getItem('joyflix_force_auth');
+    if (isAuth === 'true') {
+      setAuthed(true);
+    }
+  }, []);
 
-import { GlobalErrorIndicator } from '../components/GlobalErrorIndicator';
-import { SiteProvider } from '../components/SiteProvider';
-import { ThemeProvider } from '../components/ThemeProvider';
-import ThemeStatusBar from '../components/ThemeStatusBar';
-import { headers } from 'next/headers'; // 导入 headers
-
-const inter = Inter({ subsets: ['latin'] });
-
-// 辅助函数，用于检测 Android 用户代理
-function isAndroid(userAgent: string): boolean {
-  return /Android/i.test(userAgent);
-}
-
-// 动态生成 metadata，支持配置更新后的标题变化
-export async function generateMetadata(): Promise<Metadata> {
-  let siteName = process.env.NEXT_PUBLIC_SITE_NAME || '阿赞';
-  if (process.env.NEXT_PUBLIC_STORAGE_TYPE !== 'upstash') {
-    const config = await getConfig();
-    siteName = config.SiteConfig.SiteName;
-  }
-
-  return {
-    title: '阿赞影视',
-    description: '在线电影网站',
-    manifest: '/manifest.json',
+  const handleLogin = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (inputVal === '123') {
+      localStorage.setItem('joyflix_force_auth', 'true');
+      setAuthed(true);
+    } else {
+      alert('密码错误，正确密码是 123');
+    }
   };
-}
 
-export const viewport: Viewport = {
-  viewportFit: 'cover',
-};
-
-export default async function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  const headersList = headers();
-  const userAgent = headersList.get('user-agent') || '';
-  const isAndroidDevice = isAndroid(userAgent);
-
-  let siteName = process.env.NEXT_PUBLIC_SITE_NAME || '阿赞';
-  let announcement =
-    process.env.ANNOUNCEMENT || '切勿分享本站，以维持使用体验哦 ʕ •ᴥ•ʔ～✰✰';
-  let doubanProxyType = process.env.NEXT_PUBLIC_DOUBAN_PROXY_TYPE || 'direct';
-  let doubanProxy = process.env.NEXT_PUBLIC_DOUBAN_PROXY || '';
-  let doubanImageProxyType =
-    process.env.NEXT_PUBLIC_DOUBAN_IMAGE_PROXY_TYPE || 'img3';
-  let doubanImageProxy = process.env.NEXT_PUBLIC_DOUBAN_IMAGE_PROXY || '';
-  let customCategories = (RuntimeConfig as any).custom_category?.map((category: any) => ({
-      name: 'name' in category ? category.name : '',
-      type: category.type,
-      query: category.query,
-    })) || ([] as Array<{ name: string; type: 'movie' | 'tv'; query: string }>);
-  if (process.env.NEXT_PUBLIC_STORAGE_TYPE !== 'upstash') {
-    const config = await getConfig();
-    siteName = config.SiteConfig.SiteName;
-    announcement = config.SiteConfig.Announcement;
-    doubanProxyType = config.SiteConfig.DoubanProxyType;
-    doubanProxy = config.SiteConfig.DoubanProxy;
-    doubanImageProxyType = config.SiteConfig.DoubanImageProxyType;
-    doubanImageProxy = config.SiteConfig.DoubanImageProxy;
-    customCategories = config.CustomCategories.filter(
-      (category) => !category.disabled
-    ).map((category) => ({
-      name: category.name || '',
-      type: category.type,
-      query: category.query,
-    }));
+  // 如果没有通过前端验证，强行展示全屏密码输入框，阻止访问任何页面
+  if (!authed) {
+    return (
+      <html lang="zh">
+        <body style={{ background: '#111', color: '#fff', display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', margin: 0 }}>
+          <form onSubmit={handleLogin} style={{ background: '#222', padding: '30px', borderRadius: '12px', textAlign: 'center', boxShadow: '0 4px 20px rgba(0,0,0,0.5)' }}>
+            <h2>请输入访问密码</h2>
+            <p style={{ color: '#888', fontSize: '14px' }}>当前站点已启用安全保护</p>
+            <input
+              type="password"
+              placeholder="请输入密码 (123)"
+              value={inputVal}
+              onChange={(e) => setInputVal(e.target.value)}
+              style={{ padding: '10px', width: '200px', borderRadius: '6px', border: '1px solid #444', background: '#333', color: '#fff', marginBottom: '15px' }}
+            />
+            <br />
+            <button type="submit" style={{ padding: '10px 20px', background: '#0070f3', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer' }}>
+              确认登录
+            </button>
+          </form>
+        </body>
+      </html>
+    );
   }
-
-  // 将运行时配置注入到全局 window 对象，供客户端在运行时读取
-  const runtimeConfig = {
-    STORAGE_TYPE: process.env.NEXT_PUBLIC_STORAGE_TYPE || 'localstorage',
-    DOUBAN_PROXY_TYPE: doubanProxyType,
-    DOUBAN_PROXY: doubanProxy,
-    DOUBAN_IMAGE_PROXY_TYPE: doubanImageProxyType,
-    DOUBAN_IMAGE_PROXY: doubanImageProxy,
-    CUSTOM_CATEGORIES: customCategories,
-  };
 
   return (
-    <html lang='zh-CN' suppressHydrationWarning>
-      <head>
-        <meta
-          name='viewport'
-          content='width=device-width, initial-scale=1.0, viewport-fit=cover'
-        />
-        <link rel='apple-touch-icon' href='/icons/icon-192x192.png' />
-        {/* 
-          为移动端浏览器状态栏设置主题颜色。
-          浅色模式下，iOS 状态栏为白色背景、深色文字，Android 为浅灰色背景、深色文字。
-          深色模式下，状态栏统一为黑色背景、浅色文字。
-          这确保了应用在不同设备和主题下都有一致的视觉体验。
-        */}
-        <meta name="theme-color" content="#C5D8E2" media="(prefers-color-scheme: light)" />
-        <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
-
-        {/* 将配置序列化后直接写入脚本，浏览器端可通过 window.RUNTIME_CONFIG 获取 */}
-        {/* eslint-disable-next-line @next/next/no-sync-scripts */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `window.RUNTIME_CONFIG = ${JSON.stringify(runtimeConfig)};`,
-          }}
-        />
-      </head>
-      <body
-        className={`${inter.className} min-h-screen bg-white text-gray-900 dark:bg-black dark:text-gray-200`}
-      >
-        <div className="light-theme-background fixed inset-0 -z-10" />
-        <ThemeProvider
-          attribute='class'
-          defaultTheme='light'
-          disableTransitionOnChange
-        >
-          <SiteProvider siteName={siteName} announcement={announcement}>
-            {children}
-            <ThemeStatusBar />
-            <GlobalErrorIndicator />
-          </SiteProvider>
-        </ThemeProvider>
-      </body>
+    <html lang="zh">
+      <body>{children}</body>
     </html>
   );
 }
