@@ -30,7 +30,7 @@ export default function ClientAuthWrapper({ children }: { children: React.ReactN
           <p style={{ color: '#888', fontSize: '14px', marginBottom: '15px' }}>当前站点已启用安全保护</p>
           <input
             type="password"
-            placeholder="请输入密码 (123)"
+            placeholder="请输入密码"
             value={inputVal}
             onChange={(e) => setInputVal(e.target.value)}
             style={{ padding: '10px', width: '200px', borderRadius: '6px', border: '1px solid #444', background: '#333', color: '#fff', marginBottom: '15px' }}
