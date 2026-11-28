@@ -4,7 +4,7 @@
 
 import { ChevronRight, Trash2 } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter, usePathname } from 'next/navigation'; // 添加 usePathname
+import { useRouter, usePathname } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 
 import ConfirmationDialog from '@/components/ConfirmationDialog';
@@ -13,9 +13,8 @@ import {
   BangumiCalendarData,
   GetBangumiCalendarData,
 } from '@/lib/bangumi.client';
-import { clearScrollCache } from '@/lib/scrollCache'; // 导入 clearScrollCache
+import { clearScrollCache } from '@/lib/scrollCache';
 import { useHomepageScrollRestoration } from '@/lib/useHomepageScrollRestoration';
-// 客户端收藏 API
 import {
   clearAllFavorites,
   getAllFavorites,
@@ -36,7 +35,7 @@ import VideoCardSkeleton from '@/components/VideoCardSkeleton';
 function HomeClient() {
   const { mainContainerRef } = useSite();
   const router = useRouter();
-  const pathname = usePathname(); // Get current pathname
+  const pathname = usePathname();
   if (mainContainerRef) {
     useHomepageScrollRestoration(mainContainerRef);
   }
@@ -53,7 +52,6 @@ function HomeClient() {
 
   const [showAnnouncement, setShowAnnouncement] = useState(false);
 
-  // 检查公告弹窗状态
   useEffect(() => {
     if (typeof window !== 'undefined' && announcement) {
       const hasSeenAnnouncement = localStorage.getItem('hasSeenAnnouncement');
@@ -65,14 +63,12 @@ function HomeClient() {
     }
   }, [announcement]);
 
-  // 当导航到首页时清除豆瓣页面的滚动缓存
   useEffect(() => {
     if (pathname === '/') {
       clearScrollCache('/douban');
     }
   }, [pathname]);
 
-  // 收藏数据
   type FavoriteItem = {
     id: string;
     source: string;
@@ -82,7 +78,7 @@ function HomeClient() {
     source_name: string;
     currentEpisode?: number;
     search_title?: string;
-    douban_id?: number; // 添加 douban_id
+    douban_id?: number;
   };
 
   const [favoriteItems, setFavoriteItems] = useState<FavoriteItem[]>([]);
@@ -91,8 +87,6 @@ function HomeClient() {
     const fetchRecommendData = async () => {
       try {
         setLoading(true);
-
-        // 并行获取热门电影、热门剧集和热门综艺
         const [moviesData, tvShowsData, varietyShowsData, bangumiCalendarData] =
           await Promise.all([
             getDoubanCategories({
@@ -105,20 +99,11 @@ function HomeClient() {
             GetBangumiCalendarData(),
           ]);
 
-        if (moviesData.code === 200) {
-          setHotMovies(moviesData.list);
-        }
-
-        if (tvShowsData.code === 200) {
-          setHotTvShows(tvShowsData.list);
-        }
-
-        if (varietyShowsData.code === 200) {
-          setHotVarietyShows(varietyShowsData.list);
-        }
+        if (moviesData.code === 200) setHotMovies(moviesData.list);
+        if (tvShowsData.code === 200) setHotTvShows(tvShowsData.list);
+        if (varietyShowsData.code === 200) setHotVarietyShows(varietyShowsData.list);
         setBangumiCalendarData(bangumiCalendarData);
 
-        // 获取自定义分类数据：电影 - 华语
         const customCategoryData = await getDoubanList({
           tag: '华语',
           type: 'movie',
@@ -138,19 +123,14 @@ function HomeClient() {
     fetchRecommendData();
   }, []);
 
-  // 处理收藏数据更新的函数
   const updateFavoriteItems = async (allFavorites: Record<string, any>) => {
     const allPlayRecords = await getAllPlayRecords();
-
-    // 根据保存时间排序（从近到远）
     const sorted = Object.entries(allFavorites)
       .sort(([, a], [, b]) => b.save_time - a.save_time)
       .map(([key, fav]) => {
         const plusIndex = key.indexOf('+');
         const source = key.slice(0, plusIndex);
         const id = key.slice(plusIndex + 1);
-
-        // 查找对应的播放记录，获取当前集数
         const playRecord = allPlayRecords[key];
         const currentEpisode = playRecord?.index;
 
@@ -164,43 +144,36 @@ function HomeClient() {
           source_name: fav.source_name,
           currentEpisode,
           search_title: fav?.search_title,
-          douban_id: fav.doubanId ? Number(fav.doubanId) : undefined, // 添加 douban_id
+          douban_id: fav.doubanId ? Number(fav.doubanId) : undefined,
         } as FavoriteItem;
       });
     setFavoriteItems(sorted);
   };
 
-  // 当切换到收藏时加载收藏数据
   useEffect(() => {
     if (activeTab !== 'favorites') return;
-
     const loadFavorites = async () => {
       const allFavorites = await getAllFavorites();
       await updateFavoriteItems(allFavorites);
     };
-
     loadFavorites();
-
-    // 监听收藏更新事件
     const unsubscribe = subscribeToDataUpdates(
       'favoritesUpdated',
       (newFavorites: Record<string, any>) => {
         updateFavoriteItems(newFavorites);
       }
     );
-
     return unsubscribe;
   }, [activeTab]);
 
   const handleCloseAnnouncement = (announcement: string) => {
     setShowAnnouncement(false);
-    localStorage.setItem('hasSeenAnnouncement', announcement); // 记录已查看弹窗
+    localStorage.setItem('hasSeenAnnouncement', announcement);
   };
 
   return (
     <PageLayout>
       <div className='px-2 sm:px-10 py-4 sm:py-8 overflow-x-hidden'>
-        {/* 顶部 Tab 切换 */}
         <div className='mb-8 flex justify-center'>
           <CapsuleSwitch
             options={[
@@ -214,7 +187,6 @@ function HomeClient() {
 
         <div className='max-w-[96%] mx-auto'>
           {activeTab === 'favorites' ? (
-            // 收藏视图
             <section className='mb-8'>
               <div className='mb-4 flex items-center justify-between'>
                 <h2 className='text-xl font-bold text-gray-800 dark:text-gray-200'>
@@ -236,7 +208,6 @@ function HomeClient() {
               </div>
               <div className='justify-start grid grid-cols-3 gap-x-2 gap-y-14 sm:gap-y-20 px-0 sm:px-2 sm:grid-cols-[repeat(auto-fill,_minmax(11rem,_1fr))] sm:gap-x-8'>
                 {loading ? (
-                  // 加载状态显示灰色占位数据
                   Array.from({ length: 12 }).map((_, index) => (
                     <VideoCardSkeleton
                       key={index}
@@ -262,12 +233,8 @@ function HomeClient() {
               </div>
             </section>
           ) : (
-            // 首页视图
             <>
-              {/* 继续观看 */}
               <ContinueWatching />
-
-              {/* 热门电影 */}
               <section className='mb-8'>
                 <div className='mb-4 flex items-center justify-between'>
                   <h2
@@ -283,16 +250,14 @@ function HomeClient() {
                 </div>
                 <ScrollableRow>
                   {loading
-                    ? // 加载状态显示灰色占位数据
-                      Array.from({ length: 8 }).map((_, index) => (
+                    ? Array.from({ length: 8 }).map((_, index) => (
                         <VideoCardSkeleton
                           key={index}
                           className="min-w-[96px] w-24 sm:min-w-[180px] sm:w-44"
                           showYear={true}
                         />
                       ))
-                    : // 显示真实数据
-                      hotMovies.map((movie, index) => (
+                    : hotMovies.map((movie, index) => (
                         <div
                           key={index}
                           className='min-w-[96px] w-24 sm:min-w-[180px] sm:w-44'
@@ -305,206 +270,6 @@ function HomeClient() {
                             rate={movie.rate}
                             year={movie.year}
                             type='movie'
-                          />
-                        </div>
-                      ))}
-                </ScrollableRow>
-              </section>
-
-              {/* 热门剧集 */}
-              <section className='mb-8'>
-                <div className='mb-4 flex items-center justify-between'>
-                  <h2
-                    onClick={() => {
-                      window.dispatchEvent(new CustomEvent('clearHomepageScroll'));
-                      router.push('/douban?type=tv');
-                    }}
-                    className='text-xl font-bold text-gray-800 dark:text-gray-200 flex items-center cursor-pointer hover:text-gray-900 dark:hover:text-white hover:scale-[1.02] transition-transform duration-200'
-                  >
-                    热门剧集
-                    <ChevronRight className='w-5 h-5 ml-1' />
-                  </h2>
-                </div>
-                <ScrollableRow>
-                  {loading
-                    ? // 加载状态显示灰色占位数据
-                      Array.from({ length: 8 }).map((_, index) => (
-                        <VideoCardSkeleton
-                          key={index}
-                          className="min-w-[96px] w-24 sm:min-w-[180px] sm:w-44"
-                          showYear={true}
-                        />
-                      ))
-                    : // 显示真实数据
-                      hotTvShows.map((show, index) => (
-                        <div
-                          key={index}
-                          className='min-w-[96px] w-24 sm:min-w-[180px] sm:w-44'
-                        >
-                          <VideoCard
-                            from='douban'
-                            title={show.title}
-                            poster={show.poster}
-                            douban_id={Number(show.id)}
-                            rate={show.rate}
-                            year={show.year}
-                          />
-                        </div>
-                      ))}
-                </ScrollableRow>
-              </section>
-
-              {/* 每日新番放送 */}
-              <section className='mb-8'>
-                <div className='mb-4 flex items-center justify-between'>
-                  <h2
-                    onClick={() => {
-                      window.dispatchEvent(new CustomEvent('clearHomepageScroll'));
-                      router.push('/douban?type=anime');
-                    }}
-                    className='text-xl font-bold text-gray-800 dark:text-gray-200 flex items-center cursor-pointer hover:text-gray-900 dark:hover:text-white hover:scale-[1.02] transition-transform duration-200'
-                  >
-                    热门番剧
-                    <ChevronRight className='w-5 h-5 ml-1' />
-                  </h2>
-                </div>
-                <ScrollableRow>
-                  {loading
-                    ? // 加载状态显示灰色占位数据
-                      Array.from({ length: 8 }).map((_, index) => (
-                        <VideoCardSkeleton
-                          key={index}
-                          className="min-w-[96px] w-24 sm:min-w-[180px] sm:w-44"
-                          showYear={true}
-                        />
-                      ))
-                    : // 展示当前日期的番剧
-                      (() => {
-                        // 获取当前日期对应的星期
-                        const today = new Date();
-                        const weekdays = [
-                          'Sun',
-                          'Mon',
-                          'Tue',
-                          'Wed',
-                          'Thu',
-                          'Fri',
-                          'Sat',
-                        ];
-                        const currentWeekday = weekdays[today.getDay()];
-
-                        // 找到当前星期对应的番剧数据
-                        const todayAnimes =
-                          bangumiCalendarData.find(
-                            (item) => item.weekday.en === currentWeekday
-                          )?.items || [];
-
-                        return todayAnimes.map((anime, index) => (
-                          <div
-                            key={`${anime.id}-${index}`}
-                            className='min-w-[96px] w-24 sm:min-w-[180px] sm:w-44'
-                          >
-                            <VideoCard
-                              from='douban'
-                              title={anime.name_cn || anime.name}
-                              poster={
-                                anime.images?.large ||
-                                anime.images?.common ||
-                                anime.images?.medium ||
-                                anime.images?.small ||
-                                anime.images?.grid
-                              }
-                              douban_id={anime.id}
-                              rate={anime.rating?.score?.toString() || ''}
-                              year={anime.air_date?.split('-')?.[0] || ''}
-                              isBangumi={true}
-                            />
-                          </div>
-                        ));
-                      })()}
-                </ScrollableRow>
-              </section>
-
-              {/* 热门综艺 */}
-              <section className='mb-8'>
-                <div className='mb-4 flex items-center justify-between'>
-                  <h2
-                    onClick={() => {
-                      window.dispatchEvent(new CustomEvent('clearHomepageScroll'));
-                      router.push('/douban?type=show');
-                    }}
-                    className='text-xl font-bold text-gray-800 dark:text-gray-200 flex items-center cursor-pointer hover:text-gray-900 dark:hover:text-white hover:scale-[1.02] transition-transform duration-200'
-                  >
-                    热门综艺
-                    <ChevronRight className='w-5 h-5 ml-1' />
-                  </h2>
-                </div>
-                <ScrollableRow>
-                  {loading
-                    ? // 加载状态显示灰色占位数据
-                      Array.from({ length: 8 }).map((_, index) => (
-                        <VideoCardSkeleton
-                          key={index}
-                          className="min-w-[96px] w-24 sm:min-w-[180px] sm:w-44"
-                          showYear={true}
-                        />
-                      ))
-                    : // 显示真实数据
-                      hotVarietyShows.map((show, index) => (
-                        <div
-                          key={index}
-                          className='min-w-[96px] w-24 sm:min-w-[180px] sm:w-44'
-                        >
-                          <VideoCard
-                            from='douban'
-                            title={show.title}
-                            poster={show.poster}
-                            douban_id={Number(show.id)}
-                            rate={show.rate}
-                            year={show.year}
-                          />
-                        </div>
-                      ))}
-                </ScrollableRow>
-              </section>
-
-              {/* 更多热门 */}
-              <section className='mb-8'>
-                <div className='mb-4 flex items-center justify-between'>
-                  <h2
-                    onClick={() => {
-                      window.dispatchEvent(new CustomEvent('clearHomepageScroll'));
-                      router.push('/douban?type=custom');
-                    }}
-                    className='text-xl font-bold text-gray-800 dark:text-gray-200 flex items-center cursor-pointer hover:text-gray-900 dark:hover:text-white hover:scale-[1.02] transition-transform duration-200'
-                  >
-                    更多热门
-                    <ChevronRight className='w-5 h-5 ml-1' />
-                  </h2>
-                </div>
-                <ScrollableRow>
-                  {loading
-                    ? // 加载状态显示灰色占位数据
-                      Array.from({ length: 8 }).map((_, index) => (
-                        <VideoCardSkeleton
-                          key={index}
-                          className="min-w-[96px] w-24 sm:min-w-[180px] sm:w-44"
-                          showYear={true}
-                        />
-                      ))
-                    : // 显示真实数据
-                      hotCustomCategory.map((show, index) => (
-                        <div
-                          key={index}
-                          className='min-w-[96px] w-24 sm:min-w-[180px] sm:w-44'
-                        >
-                          <VideoCard
-                            from='douban'
-                            title={show.title}
-                            poster={show.poster}
-                            douban_id={Number(show.id)}
-                            rate={show.rate}
-                            year={show.year}
                           />
                         </div>
                       ))}
