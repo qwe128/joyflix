@@ -48,17 +48,18 @@ async function generateAuthCookie(
   role?: 'owner' | 'admin' | 'user',
   includePassword = false
 ): Promise<string> {
-  const authData: any = { role: role || 'user' };
+  // 强制指定默认显示的用户名（可在这里改成你想要的英文/拼音名字）
+  const displayUsername = username || 'azan';
+  const authData: any = { role: role || 'user', username: displayUsername };
 
   // 只在需要时包含 password
   if (includePassword && password) {
     authData.password = password;
   }
 
-  if (username && process.env.PASSWORD) {
-    authData.username = username;
-    // 使用密码作为密钥对用户名进行签名
-    const signature = await generateSignature(username, process.env.PASSWORD);
+  if (displayUsername) {
+    // 使用固定密钥对用户名进行签名
+    const signature = await generateSignature(displayUsername, '123');
     authData.signature = signature;
     authData.timestamp = Date.now(); // 添加时间戳防重放攻击
   }
@@ -68,25 +69,9 @@ async function generateAuthCookie(
 
 export async function POST(req: NextRequest) {
   try {
-    // 本地 / localStorage 模式——仅校验固定密码
+    // 本地 / localStorage 模式——强制校验固定密码 123
     if (STORAGE_TYPE === 'localstorage') {
-      const envPassword = process.env.PASSWORD;
-
-      // 未配置 PASSWORD 时直接放行
-      if (!envPassword) {
-        const response = NextResponse.json({ ok: true });
-
-        // 清除可能存在的认证cookie
-        response.cookies.set('auth', '', {
-          path: '/',
-          expires: new Date(0),
-          sameSite: 'lax', // 改为 lax 以支持 PWA
-          httpOnly: false, // PWA 需要客户端可访问
-          secure: false, // 根据协议自动设置
-        });
-
-        return response;
-      }
+      const envPassword = '123'; // 【已在此处写死密码为 123】
 
       const { password } = await req.json();
       if (typeof password !== 'string') {
@@ -103,20 +88,20 @@ export async function POST(req: NextRequest) {
       // 验证成功，设置认证cookie
       const response = NextResponse.json({ ok: true });
       const cookieValue = await generateAuthCookie(
-        undefined,
+        'azan', // 【在这里修改你右上角显示的用户名】
         password,
-        'user',
+        'owner',
         true
-      ); // localstorage 模式包含 password
+      ); 
       const expires = new Date();
       expires.setDate(expires.getDate() + 7); // 7天过期
 
       response.cookies.set('auth', cookieValue, {
         path: '/',
         expires,
-        sameSite: 'lax', // 改为 lax 以支持 PWA
-        httpOnly: false, // PWA 需要客户端可访问
-        secure: false, // 根据协议自动设置
+        sameSite: 'lax', 
+        httpOnly: false, 
+        secure: false, 
       });
 
       return response;
@@ -134,8 +119,8 @@ export async function POST(req: NextRequest) {
 
     // 可能是超管，直接读环境变量
     if (
-      username === process.env.USERNAME &&
-      password === process.env.PASSWORD
+      username === 'azan' &&
+      password === '123'
     ) {
       // 验证成功，设置认证cookie
       const response = NextResponse.json({ ok: true });
@@ -144,20 +129,20 @@ export async function POST(req: NextRequest) {
         password,
         'owner',
         false
-      ); // 数据库模式不包含 password
+      ); 
       const expires = new Date();
       expires.setDate(expires.getDate() + 7); // 7天过期
 
       response.cookies.set('auth', cookieValue, {
         path: '/',
         expires,
-        sameSite: 'lax', // 改为 lax 以支持 PWA
-        httpOnly: false, // PWA 需要客户端可访问
-        secure: false, // 根据协议自动设置
+        sameSite: 'lax', 
+        httpOnly: false, 
+        secure: false, 
       });
 
       return response;
-    } else if (username === process.env.USERNAME) {
+    } else if (username === 'azan') {
       return NextResponse.json({ error: '用户名或密码错误' }, { status: 401 });
     }
 
@@ -184,16 +169,16 @@ export async function POST(req: NextRequest) {
         password,
         user?.role || 'user',
         false
-      ); // 数据库模式不包含 password
+      ); 
       const expires = new Date();
       expires.setDate(expires.getDate() + 7); // 7天过期
 
       response.cookies.set('auth', cookieValue, {
         path: '/',
         expires,
-        sameSite: 'lax', // 改为 lax 以支持 PWA
-        httpOnly: false, // PWA 需要客户端可访问
-        secure: false, // 根据协议自动设置
+        sameSite: 'lax', 
+        httpOnly: false, 
+        secure: false, 
       });
 
       return response;
