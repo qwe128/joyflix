@@ -13,17 +13,16 @@ import { GlobalErrorIndicator } from '../components/GlobalErrorIndicator';
 import { SiteProvider } from '../components/SiteProvider';
 import { ThemeProvider } from '../components/ThemeProvider';
 import ThemeStatusBar from '../components/ThemeStatusBar';
-import { headers } from 'next/headers';
-
-// 引入客户端密码拦截组件
-import ClientAuthWrapper from '@/components/ClientAuthWrapper';
+import { headers } from 'next/headers'; // 导入 headers
 
 const inter = Inter({ subsets: ['latin'] });
 
+// 辅助函数，用于检测 Android 用户代理
 function isAndroid(userAgent: string): boolean {
   return /Android/i.test(userAgent);
 }
 
+// 动态生成 metadata，支持配置更新后的标题变化
 export async function generateMetadata(): Promise<Metadata> {
   let siteName = process.env.NEXT_PUBLIC_SITE_NAME || 'JoyFlix';
   if (process.env.NEXT_PUBLIC_STORAGE_TYPE !== 'upstash') {
@@ -64,7 +63,6 @@ export default async function RootLayout({
       type: category.type,
       query: category.query,
     })) || ([] as Array<{ name: string; type: 'movie' | 'tv'; query: string }>);
-  
   if (process.env.NEXT_PUBLIC_STORAGE_TYPE !== 'upstash') {
     const config = await getConfig();
     siteName = config.SiteConfig.SiteName;
@@ -82,6 +80,7 @@ export default async function RootLayout({
     }));
   }
 
+  // 将运行时配置注入到全局 window 对象，供客户端在运行时读取
   const runtimeConfig = {
     STORAGE_TYPE: process.env.NEXT_PUBLIC_STORAGE_TYPE || 'localstorage',
     DOUBAN_PROXY_TYPE: doubanProxyType,
@@ -99,8 +98,17 @@ export default async function RootLayout({
           content='width=device-width, initial-scale=1.0, viewport-fit=cover'
         />
         <link rel='apple-touch-icon' href='/icons/icon-192x192.png' />
+        {/* 
+          为移动端浏览器状态栏设置主题颜色。
+          浅色模式下，iOS 状态栏为白色背景、深色文字，Android 为浅灰色背景、深色文字。
+          深色模式下，状态栏统一为黑色背景、浅色文字。
+          这确保了应用在不同设备和主题下都有一致的视觉体验。
+        */}
         <meta name="theme-color" content="#C5D8E2" media="(prefers-color-scheme: light)" />
         <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+
+        {/* 将配置序列化后直接写入脚本，浏览器端可通过 window.RUNTIME_CONFIG 获取 */}
+        {/* eslint-disable-next-line @next/next/no-sync-scripts */}
         <script
           dangerouslySetInnerHTML={{
             __html: `window.RUNTIME_CONFIG = ${JSON.stringify(runtimeConfig)};`,
@@ -117,10 +125,7 @@ export default async function RootLayout({
           disableTransitionOnChange
         >
           <SiteProvider siteName={siteName} announcement={announcement}>
-            {/* 使用密码拦截包装器，未输入 123 之前会锁死全屏 */}
-            <ClientAuthWrapper>
-              {children}
-            </ClientAuthWrapper>
+            {children}
             <ThemeStatusBar />
             <GlobalErrorIndicator />
           </SiteProvider>
